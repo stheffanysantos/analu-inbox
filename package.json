@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "format": "prettier --write .",
-    "check": "tsc --noEmit && eslint && prettier --check ."
+    "check": "next typegen && tsc --noEmit && eslint && prettier --check ."
   },
   "dependencies": {
     "next": "16.5.3",
