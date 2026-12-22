@@ -1,0 +1,61 @@
+import type { Conversation } from "@/types";
+
+// Dados fixos e fictícios, só até a API falsa existir (tarefa 6).
+export const conversations: Conversation[] = [
+  {
+    id: "c1",
+    patientName: "Ana Souza",
+    phone: "(11) 91234-5678",
+    assignee: "agent",
+    lastMessage: "Vocês atendem sábado?",
+    lastMessageAt: "2026-12-22T09:15:00.000Z",
+    unread: 2,
+  },
+  {
+    id: "c2",
+    patientName: "Bruno Lima",
+    phone: "(21) 99876-5432",
+    assignee: "team",
+    assignedTo: "maria",
+    lastMessage: "Preciso remarcar minha consulta",
+    lastMessageAt: "2026-12-22T10:02:00.000Z",
+    unread: 0,
+  },
+  {
+    id: "c3",
+    patientName: "Carla Mendes",
+    phone: "(31) 98765-1234",
+    assignee: "agent",
+    lastMessage: "Obrigada!",
+    lastMessageAt: "2026-12-21T18:40:00.000Z",
+    unread: 0,
+  },
+  {
+    id: "c4",
+    patientName: "Diego Rocha",
+    phone: "(41) 97654-3210",
+    assignee: "agent",
+    lastMessage: "Quero falar com uma pessoa, por favor",
+    lastMessageAt: "2026-12-22T10:30:00.000Z",
+    unread: 1,
+  },
+  {
+    id: "c5",
+    patientName: "Elisa Freitas",
+    phone: "(51) 96543-2109",
+    assignee: "team",
+    assignedTo: "joao",
+    lastMessage: "O exame saiu?",
+    lastMessageAt: "2026-12-20T14:05:00.000Z",
+    unread: 3,
+  },
+  {
+    id: "c6",
+    patientName: "Fábio Nunes",
+    phone: "(61) 95432-1098",
+    assignee: "agent",
+    lastMessage: "Qual o valor da consulta?",
+    lastMessageAt: "2026-12-22T08:01:00.000Z",
+    unread: 0,
+  },
+];
