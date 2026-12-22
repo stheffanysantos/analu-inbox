@@ -2,6 +2,7 @@
 
 import { use, useState } from "react";
 import { browser } from "react-dom";
+import { formatTime } from "@/lib/format";
 import type { Assignee, Conversation } from "@/types";
 
 // "all" mostra todas; as outras filtram pelo assignee.
@@ -13,19 +14,14 @@ const tabs: { value: Tab; label: string }[] = [
   { value: "agent", label: "Com o agente" },
 ];
 
-// Mostra só a hora se for hoje; senão, o dia e o mês.
-function formatTime(iso: string) {
-  const date = new Date(iso);
-  const isToday = date.toDateString() === new Date().toDateString();
-  return isToday
-    ? date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
-    : date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
-}
-
 export function ConversationList({
   conversations,
+  selectedId,
+  onSelect,
 }: {
   conversations: Conversation[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
 }) {
   // Os horários dependem do relógio e do fuso de quem está vendo, então a
   // lista é montada só no navegador (no servidor aparece o fallback do Suspense).
@@ -55,24 +51,33 @@ export function ConversationList({
 
       <ul>
         {visible.map((c) => (
-          <li key={c.id} className="flex gap-2 border-b p-3">
-            <div className="min-w-0 flex-1">
-              <p className="font-medium">{c.patientName}</p>
-              <p className="truncate text-sm text-gray-600">{c.lastMessage}</p>
-            </div>
-            <div className="flex flex-col items-end gap-1">
-              <time
-                dateTime={c.lastMessageAt}
-                className="text-xs text-gray-500"
-              >
-                {formatTime(c.lastMessageAt)}
-              </time>
-              {c.unread > 0 && (
-                <span className="rounded-full bg-green-600 px-2 text-xs text-white">
-                  {c.unread}
-                </span>
-              )}
-            </div>
+          <li key={c.id} className="border-b">
+            {/* Botão: dá para abrir com clique, Enter ou Espaço. */}
+            <button
+              onClick={() => onSelect(c.id)}
+              aria-current={c.id === selectedId ? "true" : undefined}
+              className={`flex w-full gap-2 p-3 text-left ${c.id === selectedId ? "bg-gray-100" : ""}`}
+            >
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">{c.patientName}</p>
+                <p className="truncate text-sm text-gray-600">
+                  {c.lastMessage}
+                </p>
+              </div>
+              <div className="flex flex-col items-end gap-1">
+                <time
+                  dateTime={c.lastMessageAt}
+                  className="text-xs text-gray-500"
+                >
+                  {formatTime(c.lastMessageAt)}
+                </time>
+                {c.unread > 0 && (
+                  <span className="rounded-full bg-green-600 px-2 text-xs text-white">
+                    {c.unread}
+                  </span>
+                )}
+              </div>
+            </button>
           </li>
         ))}
       </ul>

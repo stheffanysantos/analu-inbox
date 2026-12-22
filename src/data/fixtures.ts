@@ -1,4 +1,4 @@
-import type { Conversation } from "@/types";
+import type { Conversation, Message } from "@/types";
 
 // Dados fixos e fictícios, só até a API falsa existir (tarefa 6).
 export const conversations: Conversation[] = [
@@ -57,5 +57,65 @@ export const conversations: Conversation[] = [
     lastMessage: "Qual o valor da consulta?",
     lastMessageAt: "2026-12-22T08:01:00.000Z",
     unread: 0,
+  },
+];
+
+// Histórico fixo de algumas conversas; as outras começam vazias.
+export const messages: Message[] = [
+  {
+    id: "m1",
+    conversationId: "c4",
+    author: "patient",
+    text: "Oi, bom dia",
+    createdAt: "2026-12-22T10:20:00.000Z",
+  },
+  {
+    id: "m2",
+    conversationId: "c4",
+    author: "agent",
+    text: "Bom dia! Sou a assistente da clínica. Como posso ajudar?",
+    createdAt: "2026-12-22T10:21:00.000Z",
+  },
+  {
+    id: "m3",
+    conversationId: "c4",
+    author: "patient",
+    text: "Quero falar com uma pessoa, por favor",
+    createdAt: "2026-12-22T10:30:00.000Z",
+  },
+  {
+    id: "m4",
+    conversationId: "c2",
+    author: "patient",
+    text: "Oi, tenho consulta amanhã",
+    createdAt: "2026-12-22T09:50:00.000Z",
+  },
+  {
+    id: "m5",
+    conversationId: "c2",
+    author: "agent",
+    text: "Encontrei sua consulta às 14h. Quer confirmar?",
+    createdAt: "2026-12-22T09:51:00.000Z",
+  },
+  {
+    id: "m6",
+    conversationId: "c2",
+    author: "team",
+    text: "Olá, Bruno! Aqui é a Maria, da recepção.",
+    createdAt: "2026-12-22T10:00:00.000Z",
+  },
+  {
+    id: "m7",
+    conversationId: "c2",
+    author: "patient",
+    text: "Preciso remarcar minha consulta",
+    createdAt: "2026-12-22T10:02:00.000Z",
+  },
+  {
+    id: "m8",
+    conversationId: "c1",
+    author: "patient",
+    text: "Vocês atendem sábado?",
+    createdAt: "2026-12-22T09:15:00.000Z",
   },
 ];
