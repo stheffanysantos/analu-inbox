@@ -40,7 +40,7 @@ test("segunda pessoa que tenta assumir recebe 409", async () => {
 test("depois de devolver, outra pessoa pode assumir", async () => {
   const { app } = createApp({ conversationCount: 1 });
   await post(app, "/conversations/c1/claim", { userId: "maria" });
-  await post(app, "/conversations/c1/release");
+  await post(app, "/conversations/c1/release", { userId: "maria" });
   expect(
     (await post(app, "/conversations/c1/claim", { userId: "joao" })).status,
   ).toBe(200);
@@ -51,6 +51,7 @@ test("não envia mensagem em conversa com o agente", async () => {
   const res = await post(app, "/conversations/c1/messages", {
     clientId: "a",
     text: "oi",
+    userId: "maria",
   });
   expect(res.status).toBe(409);
 });
@@ -59,10 +60,18 @@ test("clientId repetido não duplica a mensagem", async () => {
   const { app } = createApp({ conversationCount: 1, failRate: 0 });
   await post(app, "/conversations/c1/claim", { userId: "maria" });
   const first: Message = await (
-    await post(app, "/conversations/c1/messages", { clientId: "a", text: "oi" })
+    await post(app, "/conversations/c1/messages", {
+      clientId: "a",
+      text: "oi",
+      userId: "maria",
+    })
   ).json();
   const second: Message = await (
-    await post(app, "/conversations/c1/messages", { clientId: "a", text: "oi" })
+    await post(app, "/conversations/c1/messages", {
+      clientId: "a",
+      text: "oi",
+      userId: "maria",
+    })
   ).json();
   expect(second.id).toBe(first.id);
   const list: Message[] = await (
@@ -82,6 +91,7 @@ test("envio falha quando o sorteio cai na faixa de falha", async () => {
   const res = await post(app, "/conversations/c1/messages", {
     clientId: "a",
     text: "oi",
+    userId: "maria",
   });
   expect(res.status).toBe(500);
 });
@@ -119,4 +129,19 @@ test("nenhuma conversa começa com mensagem no futuro", async () => {
   expect(Date.parse(conversation.lastMessageAt)).toBeLessThanOrEqual(
     Date.now(),
   );
+});
+
+test("outra pessoa não responde nem devolve a conversa assumida", async () => {
+  const { app } = createApp({ conversationCount: 1, failRate: 0 });
+  await post(app, "/conversations/c1/claim", { userId: "maria" });
+  const send = await post(app, "/conversations/c1/messages", {
+    clientId: "b",
+    text: "oi",
+    userId: "joao",
+  });
+  expect(send.status).toBe(409);
+  const release = await post(app, "/conversations/c1/release", {
+    userId: "joao",
+  });
+  expect(release.status).toBe(409);
 });

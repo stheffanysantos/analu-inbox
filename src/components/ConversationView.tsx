@@ -1,8 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { getUserId } from "@/lib/api";
 import { formatTime } from "@/lib/format";
-import type { Author, Conversation, Message } from "@/types";
+import type { Author, Conversation, SendStatus, UiMessage } from "@/types";
+
+const statusLabel: Record<SendStatus, string> = {
+  sending: "enviando",
+  sent: "enviada",
+  failed: "falhou",
+};
 
 // Cada autor tem um rótulo em texto (para não depender só da cor),
 // um lado da tela e uma cor.
@@ -15,20 +22,25 @@ const bubbleStyle: Record<Author, { label: string; className: string }> = {
 export function ConversationView({
   conversation,
   messages,
+  warning,
   onClaim,
   onRelease,
   onSend,
+  onRetry,
 }: {
   conversation: Conversation;
-  messages: Message[];
+  messages: UiMessage[];
+  warning?: string;
   onClaim: () => void;
   onRelease: () => void;
   onSend: (text: string) => void;
+  onRetry: (message: UiMessage) => void;
 }) {
   // Texto sendo digitado: estado local deste componente.
   const [draft, setDraft] = useState("");
-  // Com o agente, a equipe só lê: o campo e o botão de enviar ficam bloqueados.
+  // Só quem assumiu escreve. Com o agente, ou com outra pessoa, é só leitura.
   const withTeam = conversation.assignee === "team";
+  const isMine = withTeam && conversation.assignedTo === getUserId();
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault(); // impede o formulário de recarregar a página
@@ -45,11 +57,7 @@ export function ConversationView({
           <h2 className="font-semibold">{conversation.patientName}</h2>
           <p className="text-sm text-gray-500">{conversation.phone}</p>
         </div>
-        {withTeam ? (
-          <button onClick={onRelease} className="rounded border px-3 py-1">
-            Devolver ao agente
-          </button>
-        ) : (
+        {!withTeam && (
           <button
             onClick={onClaim}
             className="rounded bg-black px-3 py-1 text-white"
@@ -57,7 +65,22 @@ export function ConversationView({
             Assumir conversa
           </button>
         )}
+        {isMine && (
+          <button onClick={onRelease} className="rounded border px-3 py-1">
+            Devolver ao agente
+          </button>
+        )}
+        {withTeam && !isMine && (
+          <p className="text-sm text-gray-600">Assumida por outra pessoa</p>
+        )}
       </header>
+
+      {/* role="alert": o leitor de tela anuncia assim que aparece. */}
+      {warning && (
+        <p role="alert" className="bg-yellow-100 p-2 text-sm">
+          {warning}
+        </p>
+      )}
 
       <ol className="flex flex-1 flex-col gap-2 overflow-y-auto p-4">
         {messages.map((m) => {
@@ -74,6 +97,20 @@ export function ConversationView({
               <time dateTime={m.createdAt} className="text-xs text-gray-500">
                 {formatTime(m.createdAt)}
               </time>
+              {m.status && (
+                <span className="ml-2 text-xs text-gray-500">
+                  {statusLabel[m.status]}
+                </span>
+              )}
+              {m.status === "failed" && (
+                <button
+                  onClick={() => onRetry(m)}
+                  disabled={!isMine}
+                  className="ml-2 text-xs text-red-700 underline disabled:opacity-50"
+                >
+                  tentar de novo
+                </button>
+              )}
             </li>
           );
         })}
@@ -87,17 +124,19 @@ export function ConversationView({
           id="draft"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          disabled={!withTeam}
+          disabled={!isMine}
           placeholder={
-            withTeam
+            isMine
               ? "Escreva uma mensagem"
-              : "O agente está cuidando desta conversa. Assuma para responder."
+              : withTeam
+                ? "Outra pessoa da equipe está respondendo."
+                : "O agente está cuidando desta conversa. Assuma para responder."
           }
           className="flex-1 rounded border p-2 disabled:bg-gray-100"
         />
         <button
           type="submit"
-          disabled={!withTeam || !draft.trim()}
+          disabled={!isMine || !draft.trim()}
           className="rounded bg-green-600 px-4 text-white disabled:opacity-50"
         >
           Enviar

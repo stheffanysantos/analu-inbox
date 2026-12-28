@@ -29,5 +29,6 @@ export type Message = {
 // Estado de envio: só existe no navegador, a API não conhece.
 export type SendStatus = "sending" | "sent" | "failed";
 
-// Mensagem como a tela mostra: a do servidor mais o estado de envio.
-export type UiMessage = Message & { status: SendStatus };
+// Mensagem como a tela mostra. O status só existe nas enviadas pela equipe
+// por este sistema; mensagens de paciente e agente não têm.
+export type UiMessage = Message & { status?: SendStatus };

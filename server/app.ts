@@ -160,10 +160,17 @@ export function createApp({
     return c.json(conversation);
   });
 
-  // Devolver ao agente.
-  app.post("/conversations/:id/release", (c) => {
+  // Devolver ao agente: só quem assumiu pode devolver.
+  app.post("/conversations/:id/release", async (c) => {
     const conversation = conversations.get(c.req.param("id"));
     if (!conversation) return c.json({ error: "Conversa não encontrada" }, 404);
+    const { userId } = await c.req.json<{ userId: string }>();
+    if (
+      conversation.assignee === "team" &&
+      conversation.assignedTo !== userId
+    ) {
+      return c.json({ error: "Só quem assumiu pode devolver" }, 409);
+    }
     conversation.assignee = "agent";
     delete conversation.assignedTo;
     return c.json(conversation);
@@ -181,9 +188,10 @@ export function createApp({
   app.post("/conversations/:id/messages", async (c) => {
     const conversation = conversations.get(c.req.param("id"));
     if (!conversation) return c.json({ error: "Conversa não encontrada" }, 404);
-    const { clientId, text } = await c.req.json<{
+    const { clientId, text, userId } = await c.req.json<{
       clientId: string;
       text: string;
+      userId: string;
     }>();
 
     // Mesmo clientId já gravado: é uma repetição, devolve a mensagem existente.
@@ -192,8 +200,8 @@ export function createApp({
       .find((m) => m.clientId === clientId);
     if (existing) return c.json(existing);
 
-    // Com o agente, a equipe só lê.
-    if (conversation.assignee !== "team") {
+    // Só quem assumiu responde. Com o agente, assignedTo não existe.
+    if (conversation.assignedTo !== userId) {
       return c.json({ error: "Assuma a conversa para responder" }, 409);
     }
     // Falha de propósito em parte dos envios.

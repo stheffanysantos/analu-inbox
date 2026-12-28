@@ -44,9 +44,15 @@ export const api = {
       userId: getUserId(),
     }),
   release: (id: string) =>
-    request<Conversation>(`/conversations/${id}/release`, {}),
+    request<Conversation>(`/conversations/${id}/release`, {
+      userId: getUserId(),
+    }),
   markRead: (id: string) =>
     request<Conversation>(`/conversations/${id}/read`, {}),
   sendMessage: (id: string, clientId: string, text: string) =>
-    request<Message>(`/conversations/${id}/messages`, { clientId, text }),
+    request<Message>(`/conversations/${id}/messages`, {
+      clientId,
+      text,
+      userId: getUserId(),
+    }),
 };

@@ -4,8 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ConversationList } from "@/components/ConversationList";
 import { ConversationView } from "@/components/ConversationView";
-import { api } from "@/lib/api";
-import type { Conversation } from "@/types";
+import { api, ApiError } from "@/lib/api";
+import type { Conversation, UiMessage } from "@/types";
 
 // Estado do servidor (conversas e mensagens) fica no cache do TanStack Query.
 // Estado local da tela (conversa aberta, aba, texto digitado) fica em useState.
@@ -47,6 +47,9 @@ export function Inbox() {
   const claim = useMutation({
     mutationFn: api.claim,
     onSuccess: updateConversation,
+    // Se a API recusar (409), busca de novo para mostrar quem está com ela.
+    onError: () =>
+      queryClient.invalidateQueries({ queryKey: ["conversations"] }),
   });
   const release = useMutation({
     mutationFn: api.release,
@@ -57,16 +60,69 @@ export function Inbox() {
     onSuccess: updateConversation,
   });
 
-  // Envio simples por enquanto: espera a API e busca de novo.
-  // O envio otimista e o tratamento de falha entram na tarefa 7.
+  // Caixa de saída: mensagens enviadas por esta aba, com o estado de envio.
+  // Fica fora do cache porque o polling substitui o cache a cada 2 segundos
+  // e apagaria as mensagens que falharam.
+  const [outbox, setOutbox] = useState<UiMessage[]>([]);
+
+  function setStatus(clientId: string, status: UiMessage["status"]) {
+    setOutbox((list) =>
+      list.map((m) => (m.clientId === clientId ? { ...m, status } : m)),
+    );
+  }
+
+  // Envio otimista: a mensagem aparece antes de a API responder.
   const send = useMutation({
-    mutationFn: ({ id, text }: { id: string; text: string }) =>
-      api.sendMessage(id, crypto.randomUUID(), text),
-    onSuccess: (_message, { id }) => {
-      queryClient.invalidateQueries({ queryKey: ["messages", id] });
+    mutationFn: (m: UiMessage) =>
+      api.sendMessage(m.conversationId, m.clientId!, m.text),
+    // Sem internet, falha na hora em vez de ficar esperando a conexão voltar.
+    networkMode: "always",
+    onMutate: (m) => {
+      // Numa nova tentativa a mensagem já existe: troca em vez de repetir.
+      setOutbox((list) => [
+        ...list.filter((other) => other.clientId !== m.clientId),
+        { ...m, status: "sending" },
+      ]);
+    },
+    onSuccess: (_saved, m) => {
+      setStatus(m.clientId!, "sent");
+      queryClient.invalidateQueries({ queryKey: ["messages"] });
       queryClient.invalidateQueries({ queryKey: ["conversations"] });
     },
+    onError: (_error, m) => setStatus(m.clientId!, "failed"),
   });
+
+  function sendText(conversationId: string, text: string) {
+    const clientId = crypto.randomUUID();
+    send.mutate({
+      id: clientId,
+      clientId,
+      conversationId,
+      author: "team",
+      text,
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  // Junta o que veio do servidor com a caixa de saída. O clientId evita
+  // mostrar duas vezes: se o servidor já tem a mensagem, vale a dele.
+  const serverMessages: UiMessage[] = (messagesQuery.data ?? []).map((m) =>
+    m.clientId ? { ...m, status: "sent" } : m,
+  );
+  const savedIds = new Set(serverMessages.map((m) => m.clientId));
+  const pending = outbox.filter(
+    (m) => m.conversationId === selectedId && !savedIds.has(m.clientId),
+  );
+  const messages = [...serverMessages, ...pending].sort((a, b) =>
+    a.createdAt.localeCompare(b.createdAt),
+  );
+
+  // Aviso de 409: só na conversa em que a tentativa aconteceu.
+  const claimRefused =
+    claim.error instanceof ApiError &&
+    claim.error.status === 409 &&
+    claim.variables === selectedId &&
+    selected?.assignee === "team";
 
   // Conversa aberta com não lidas: marca como lida. Também vale para
   // mensagens que chegam enquanto ela está aberta.
@@ -97,10 +153,12 @@ export function Inbox() {
           <ConversationView
             key={selected.id}
             conversation={selected}
-            messages={messagesQuery.data ?? []}
+            messages={messages}
+            warning={claimRefused ? claim.error!.message : undefined}
             onClaim={() => claim.mutate(selected.id)}
             onRelease={() => release.mutate(selected.id)}
-            onSend={(text) => send.mutate({ id: selected.id, text })}
+            onSend={(text) => sendText(selected.id, text)}
+            onRetry={(message) => send.mutate(message)}
           />
         ) : (
           <p className="p-4 text-gray-500">Selecione uma conversa</p>

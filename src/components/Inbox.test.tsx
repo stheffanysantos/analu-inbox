@@ -139,3 +139,116 @@ test("assumir, responder e devolver", async () => {
   await user.click(screen.getByRole("button", { name: "Devolver ao agente" }));
   await waitFor(() => expect(input).toBeDisabled());
 });
+
+// Abre a primeira conversa, assume e devolve o campo de texto liberado.
+async function openAndClaim(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(listItems()[0]);
+  await user.click(screen.getByRole("button", { name: "Assumir conversa" }));
+  const input = screen.getByLabelText("Mensagem");
+  await waitFor(() => expect(input).toBeEnabled());
+  return input;
+}
+
+// Troca o fetch só para o envio de mensagens; o resto continua normal.
+function interceptSend(
+  handle: (send: () => Promise<Response>) => Promise<Response>,
+) {
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
+    const send = async () => fake.app.request(url, init);
+    const isSend = init?.method === "POST" && url.endsWith("/messages");
+    return isSend ? handle(send) : send();
+  });
+}
+
+const failure = () => Response.json({ error: "falha" }, { status: 500 });
+
+// Quantas mensagens com esse texto a API gravou.
+async function savedCount(text: string) {
+  const all = await Promise.all(
+    (await apiConversations()).map(async (c) =>
+      (await fake.app.request(`/conversations/${c.id}/messages`)).json(),
+    ),
+  );
+  return all.flat().filter((m) => m.text === text).length;
+}
+
+test("mensagem aparece como enviando e vira enviada", async () => {
+  const user = userEvent.setup();
+  let respond = () => {};
+  const waiting = new Promise<void>((resolve) => (respond = resolve));
+  interceptSend(async (send) => {
+    await waiting; // segura a resposta até o teste liberar
+    return send();
+  });
+  await renderInbox();
+  await user.type(await openAndClaim(user), "Já vou ver{Enter}");
+
+  expect(screen.getByText("enviando")).toBeInTheDocument();
+  respond();
+  expect(await screen.findByText("enviada")).toBeInTheDocument();
+});
+
+test("envio que falha pode ser tentado de novo, sem duplicar", async () => {
+  const user = userEvent.setup();
+  let attempts = 0;
+  interceptSend(async (send) => (++attempts === 1 ? failure() : send()));
+  await renderInbox();
+  await user.type(await openAndClaim(user), "Já vou ver{Enter}");
+
+  expect(await screen.findByText("falhou")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "tentar de novo" }));
+  expect(await screen.findByText("enviada")).toBeInTheDocument();
+  expect(screen.queryByText("falhou")).not.toBeInTheDocument();
+  expect(await savedCount("Já vou ver")).toBe(1);
+});
+
+test("se a API gravou mas a resposta se perdeu, não duplica", async () => {
+  const user = userEvent.setup();
+  interceptSend(async (send) => {
+    await send();
+    return failure();
+  });
+  await renderInbox();
+  await user.type(await openAndClaim(user), "Já vou ver{Enter}");
+
+  // o polling traz a mensagem gravada, que substitui a marcada como falha
+  expect(
+    await screen.findByText("enviada", {}, { timeout: 4000 }),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("falhou")).not.toBeInTheDocument();
+  expect(await savedCount("Já vou ver")).toBe(1);
+});
+
+test("avisa quando outra pessoa já assumiu a conversa (409)", async () => {
+  const user = userEvent.setup();
+  await renderInbox();
+  await user.click(listItems()[0]);
+  // outra pessoa assume antes de a tela ficar sabendo
+  const first = (await apiConversations()).sort((a, b) =>
+    b.lastMessageAt.localeCompare(a.lastMessageAt),
+  )[0];
+  await fake.app.request(`/conversations/${first.id}/claim`, {
+    method: "POST",
+    body: JSON.stringify({ userId: "outra-pessoa" }),
+  });
+  await user.click(screen.getByRole("button", { name: "Assumir conversa" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("já assumiu");
+});
+
+test("conversa assumida por outra pessoa fica só para leitura", async () => {
+  const user = userEvent.setup();
+  await fake.app.request("/conversations/c1/claim", {
+    method: "POST",
+    body: JSON.stringify({ userId: "outra-pessoa" }),
+  });
+  await renderInbox();
+  await user.click(screen.getByRole("button", { name: "Com a equipe" }));
+  await user.click(listItems()[0]);
+
+  expect(screen.getByText("Assumida por outra pessoa")).toBeInTheDocument();
+  expect(screen.getByLabelText("Mensagem")).toBeDisabled();
+  expect(
+    screen.queryByRole("button", { name: "Devolver ao agente" }),
+  ).not.toBeInTheDocument();
+});
