@@ -75,8 +75,9 @@ export function createApp({
   // Gera as conversas com a última mensagem nas últimas 72 horas.
   for (let i = 1; i <= conversationCount; i++) {
     const id = `c${i}`;
+    // Menos 1 minuto: a resposta do agente (1 minuto depois) nunca fica no futuro.
     const createdAt = new Date(
-      Date.now() - random() * 72 * 3600_000,
+      Date.now() - 60_000 - random() * 72 * 3600_000,
     ).toISOString();
     const first: Message = {
       id: `${id}-m1`,
@@ -85,16 +86,24 @@ export function createApp({
       text: pick(patientTexts),
       createdAt,
     };
+    // O agente responde um minuto depois, para o histórico ter os dois lados.
+    const reply: Message = {
+      id: `${id}-m2`,
+      conversationId: id,
+      author: "agent",
+      text: "Olá! Sou a assistente virtual da clínica. Como posso ajudar?",
+      createdAt: new Date(Date.parse(createdAt) + 60_000).toISOString(),
+    };
     conversations.set(id, {
       id,
       patientName: `${pick(firstNames)} ${pick(lastNames)}`,
       phone: `(11) 90000-${String(i).padStart(4, "0")}`, // telefone fictício, único
       assignee: "agent",
-      lastMessage: first.text,
-      lastMessageAt: createdAt,
+      lastMessage: reply.text,
+      lastMessageAt: reply.createdAt,
       unread: random() < 0.3 ? 1 : 0,
     });
-    messages.set(id, [first]);
+    messages.set(id, [first, reply]);
   }
 
   // Grava uma mensagem e atualiza o resumo da conversa.

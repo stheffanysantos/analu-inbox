@@ -1,47 +1,84 @@
 "use client";
 
-import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { ConversationList } from "@/components/ConversationList";
 import { ConversationView } from "@/components/ConversationView";
-import * as fixtures from "@/data/fixtures";
-import type { Assignee, Message } from "@/types";
+import { api } from "@/lib/api";
+import type { Conversation } from "@/types";
 
-// Por enquanto tudo fica em estado local (useState), começando pelos dados
-// fixos. Na tarefa 6 conversas e mensagens passam a vir da API.
+// Estado do servidor (conversas e mensagens) fica no cache do TanStack Query.
+// Estado local da tela (conversa aberta, aba, texto digitado) fica em useState.
+//
+// Mensagens novas chegam por polling: a cada 2 segundos a tela busca de novo.
+// É o mais simples, não precisa manter conexão aberta e se recupera sozinho
+// se a API cair e voltar. SSE ou WebSocket seriam melhores em escala.
+const POLL_MS = 2000;
+
 export function Inbox() {
-  const [conversations, setConversations] = useState(fixtures.conversations);
-  const [messages, setMessages] = useState(fixtures.messages);
+  const queryClient = useQueryClient();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const selected = conversations.find((c) => c.id === selectedId);
-  const selectedMessages = messages
-    .filter((m) => m.conversationId === selectedId)
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const conversationsQuery = useQuery({
+    queryKey: ["conversations"],
+    queryFn: api.getConversations,
+    refetchInterval: POLL_MS,
+  });
 
-  // Troca quem cuida da conversa: "team" ao assumir, "agent" ao devolver.
-  function setAssignee(id: string, assignee: Assignee) {
-    setConversations((list) =>
-      list.map((c) => (c.id === id ? { ...c, assignee } : c)),
+  // Só busca mensagens quando há conversa aberta (enabled).
+  const messagesQuery = useQuery({
+    queryKey: ["messages", selectedId],
+    queryFn: () => api.getMessages(selectedId!),
+    enabled: selectedId !== null,
+    refetchInterval: POLL_MS,
+  });
+
+  const conversations = conversationsQuery.data ?? [];
+  const selected = conversations.find((c) => c.id === selectedId);
+
+  // Troca uma conversa no cache pela versão que a API devolveu,
+  // sem esperar o próximo polling.
+  function updateConversation(updated: Conversation) {
+    queryClient.setQueryData<Conversation[]>(["conversations"], (list) =>
+      list?.map((c) => (c.id === updated.id ? updated : c)),
     );
   }
 
-  // Envio só local: a mensagem entra na lista e vira a última da conversa.
-  function send(id: string, text: string) {
-    const message: Message = {
-      id: crypto.randomUUID(),
-      conversationId: id,
-      author: "team",
-      text,
-      createdAt: new Date().toISOString(),
-    };
-    setMessages((list) => [...list, message]);
-    setConversations((list) =>
-      list.map((c) =>
-        c.id === id
-          ? { ...c, lastMessage: text, lastMessageAt: message.createdAt }
-          : c,
-      ),
-    );
+  const claim = useMutation({
+    mutationFn: api.claim,
+    onSuccess: updateConversation,
+  });
+  const release = useMutation({
+    mutationFn: api.release,
+    onSuccess: updateConversation,
+  });
+  const markRead = useMutation({
+    mutationFn: api.markRead,
+    onSuccess: updateConversation,
+  });
+
+  // Envio simples por enquanto: espera a API e busca de novo.
+  // O envio otimista e o tratamento de falha entram na tarefa 7.
+  const send = useMutation({
+    mutationFn: ({ id, text }: { id: string; text: string }) =>
+      api.sendMessage(id, crypto.randomUUID(), text),
+    onSuccess: (_message, { id }) => {
+      queryClient.invalidateQueries({ queryKey: ["messages", id] });
+      queryClient.invalidateQueries({ queryKey: ["conversations"] });
+    },
+  });
+
+  // Conversa aberta com não lidas: marca como lida. Também vale para
+  // mensagens que chegam enquanto ela está aberta.
+  const selectedUnread = selected?.unread ?? 0;
+  const markReadMutate = markRead.mutate;
+  useEffect(() => {
+    if (selectedId && selectedUnread > 0) markReadMutate(selectedId);
+  }, [selectedId, selectedUnread, markReadMutate]);
+
+  if (conversationsQuery.isPending) return <p className="p-3">Carregando...</p>;
+  if (conversationsQuery.isError) {
+    return <p className="p-3">Não foi possível carregar as conversas.</p>;
   }
 
   return (
@@ -60,10 +97,10 @@ export function Inbox() {
           <ConversationView
             key={selected.id}
             conversation={selected}
-            messages={selectedMessages}
-            onClaim={() => setAssignee(selected.id, "team")}
-            onRelease={() => setAssignee(selected.id, "agent")}
-            onSend={(text) => send(selected.id, text)}
+            messages={messagesQuery.data ?? []}
+            onClaim={() => claim.mutate(selected.id)}
+            onRelease={() => release.mutate(selected.id)}
+            onSend={(text) => send.mutate({ id: selected.id, text })}
           />
         ) : (
           <p className="p-4 text-gray-500">Selecione uma conversa</p>

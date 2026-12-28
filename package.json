@@ -13,6 +13,7 @@
     "check": "next typegen && tsc --noEmit && eslint && prettier --check . && vitest run"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.109.0",
     "hono": "^5.0.6",
     "next": "16.5.3",
     "react": "19.3.1",

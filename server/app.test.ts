@@ -109,3 +109,14 @@ test("marcar como lida zera o contador", async () => {
   ).json();
   expect(conversation.unread).toBe(0);
 });
+
+test("nenhuma conversa começa com mensagem no futuro", async () => {
+  // random sempre 0: a mensagem inicial cai o mais perto possível de agora
+  const { app } = createApp({ conversationCount: 1, random: () => 0 });
+  const [conversation]: Conversation[] = await (
+    await app.request("/conversations")
+  ).json();
+  expect(Date.parse(conversation.lastMessageAt)).toBeLessThanOrEqual(
+    Date.now(),
+  );
+});
