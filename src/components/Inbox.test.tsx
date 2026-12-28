@@ -298,3 +298,12 @@ test("se a API cair depois de carregar, a lista continua na tela", async () => {
   await new Promise((resolve) => setTimeout(resolve, 100));
   expect(listItems()).toHaveLength(5);
 });
+
+// O jsdom não aplica o CSS; aqui só testamos o que o botão faz.
+test("Voltar fecha a conversa e volta para a lista", async () => {
+  const user = userEvent.setup();
+  await renderInbox();
+  await user.click(listItems()[0]);
+  await user.click(screen.getByRole("button", { name: "Voltar para a lista" }));
+  expect(screen.getByText("Selecione uma conversa")).toBeInTheDocument();
+});

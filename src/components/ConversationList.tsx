@@ -119,6 +119,7 @@ export function ConversationList({
               >
                 {/* Botão: dá para abrir com clique, Enter ou Espaço. */}
                 <button
+                  id={`conversation-${c.id}`}
                   onClick={() => onSelect(c.id)}
                   aria-current={c.id === selectedId ? "true" : undefined}
                   className={`flex h-full w-full items-center gap-3 px-3 text-left ${c.id === selectedId ? "bg-brand-soft" : "hover:bg-zinc-50"}`}

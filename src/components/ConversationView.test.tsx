@@ -30,6 +30,7 @@ function view(messages: UiMessage[]) {
     <ConversationView
       conversation={conversation}
       messages={messages}
+      onBack={noop}
       onClaim={noop}
       onRelease={noop}
       onSend={noop}

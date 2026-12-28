@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { getUserId } from "@/lib/api";
 import { formatTime } from "@/lib/format";
@@ -30,6 +30,7 @@ export function ConversationView({
   conversation,
   messages,
   warning,
+  onBack,
   onClaim,
   onRelease,
   onSend,
@@ -38,6 +39,7 @@ export function ConversationView({
   conversation: Conversation;
   messages: UiMessage[];
   warning?: string;
+  onBack: () => void;
   onClaim: () => void;
   onRelease: () => void;
   onSend: (text: string) => void;
@@ -67,6 +69,11 @@ export function ConversationView({
     if (atBottomRef.current) list.scrollTop = list.scrollHeight;
   }, [lastMessageId]);
 
+  // No celular a lista some ao abrir a conversa, então o foco vai para o
+  // "Voltar". Em tela grande o botão está escondido e focus() não faz nada.
+  const backRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => backRef.current?.focus(), []);
+
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault(); // impede o formulário de recarregar a página
     const text = draft.trim();
@@ -79,7 +86,18 @@ export function ConversationView({
   return (
     <div className="flex h-full flex-col">
       <header className="flex items-center gap-3 border-b border-zinc-100 p-3">
-        <Avatar name={conversation.patientName} />
+        <button
+          ref={backRef}
+          onClick={onBack}
+          aria-label="Voltar para a lista"
+          className="rounded-full px-2 py-1 text-xl hover:bg-zinc-100 md:hidden"
+        >
+          ←
+        </button>
+        {/* sem avatar em telas bem estreitas, para sobrar espaço ao nome */}
+        <div className="hidden sm:block">
+          <Avatar name={conversation.patientName} />
+        </div>
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-semibold">{conversation.patientName}</h2>
           <p className="text-sm text-zinc-500">{conversation.phone}</p>
@@ -128,7 +146,7 @@ export function ConversationView({
           return (
             <li
               key={m.id}
-              className={`max-w-[70%] rounded-2xl px-3 py-2 ${style.className}`}
+              className={`max-w-[85%] md:max-w-[70%] rounded-2xl px-3 py-2 ${style.className}`}
             >
               <p className="text-xs font-semibold opacity-75">{style.label}</p>
               <p>{m.text}</p>
@@ -170,8 +188,8 @@ export function ConversationView({
             isMine
               ? "Escreva uma mensagem"
               : withTeam
-                ? "Outra pessoa da equipe está respondendo."
-                : "O agente está cuidando desta conversa. Assuma para responder."
+                ? "Outra pessoa assumiu."
+                : "Assuma para responder."
           }
           className="min-w-0 flex-1 rounded-xl px-2 disabled:bg-zinc-100"
         />

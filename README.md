@@ -57,6 +57,9 @@ para a página.
 **Rolagem.** A tela só acompanha uma mensagem nova se a pessoa já estava no fim. Ao enviar, vai para
 o fim.
 
+**Celular.** Abaixo de 768px aparece um painel por vez: a lista, ou a conversa com um botão de
+voltar.
+
 **Acessibilidade.** Abas navegáveis pelas setas, lista e botões acessíveis por teclado, balões com o
 autor escrito (não só a cor) e uma região que anuncia "Nova mensagem de ..." para leitores de tela.
 
@@ -66,7 +69,7 @@ lugar do `fetch`, então cobrem a tela e a API juntas.
 ## O que ficou de fora e por quê
 
 O prazo era curto e priorizei os requisitos obrigatórios. Não fiz os bônus (busca, "o agente está
-digitando", separadores de dia, layout de celular, rascunho por conversa) nem os itens "hard core"
+digitando", separadores de dia, rascunho por conversa) nem os itens "hard core"
 (paginação do histórico e tratamento de queda de conexão).
 
 ## Limitações conhecidas

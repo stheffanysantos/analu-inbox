@@ -133,6 +133,16 @@ export function Inbox() {
     if (selectedId && selectedUnread > 0) markReadMutate(selectedId);
   }, [selectedId, selectedUnread, markReadMutate]);
 
+  // Só no celular: volta para a lista e devolve o foco à conversa que estava
+  // aberta, para quem usa teclado não se perder.
+  function backToList() {
+    const id = selectedId;
+    setSelectedId(null);
+    requestAnimationFrame(() =>
+      document.getElementById(`conversation-${id}`)?.focus(),
+    );
+  }
+
   if (conversationsQuery.isPending) return <p className="p-3">Carregando...</p>;
   // Só mostra a tela de erro se nada carregou ainda. Se um polling falhar
   // depois, a tela continua com os últimos dados e tenta de novo.
@@ -141,16 +151,25 @@ export function Inbox() {
   }
 
   return (
-    <main className="flex h-screen gap-3 bg-zinc-100 p-3">
+    // h-dvh desconta a barra do navegador no celular.
+    <main className="flex h-dvh bg-zinc-100 md:gap-3 md:p-3">
       <Announcer conversations={conversations} />
-      <aside className="w-80 shrink-0 overflow-hidden rounded-2xl bg-white shadow-sm">
+      {/* Abaixo de 768px (md) aparece um painel por vez: a lista ou a conversa.
+          A partir daí, os dois lado a lado. No celular a conversa cobre a lista,
+          que fica "invisible": sai do teclado e do leitor de tela, mas mantém o
+          tamanho, então a lista virtualizada não se perde. */}
+      <aside
+        className={`w-full shrink-0 overflow-hidden bg-white shadow-sm md:w-80 md:rounded-2xl ${selected ? "max-md:invisible" : ""}`}
+      >
         <ConversationList
           conversations={conversations}
           selectedId={selectedId}
           onSelect={setSelectedId}
         />
       </aside>
-      <section className="min-w-0 flex-1 overflow-hidden rounded-2xl bg-white shadow-sm">
+      <section
+        className={`min-w-0 flex-1 overflow-hidden bg-white shadow-sm max-md:absolute max-md:inset-0 md:rounded-2xl ${selected ? "" : "max-md:hidden"}`}
+      >
         {selected ? (
           // key: ao trocar de conversa o componente é recriado e o texto
           // digitado é limpo.
@@ -159,6 +178,7 @@ export function Inbox() {
             conversation={selected}
             messages={messages}
             warning={claimRefused ? claim.error!.message : undefined}
+            onBack={backToList}
             onClaim={() => claim.mutate(selected.id)}
             onRelease={() => release.mutate(selected.id)}
             onSend={(text) => sendText(selected.id, text)}
