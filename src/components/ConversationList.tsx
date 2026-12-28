@@ -3,6 +3,7 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { use, useRef, useState } from "react";
 import { browser } from "react-dom";
+import { Avatar } from "@/components/Avatar";
 import { formatTime } from "@/lib/format";
 import type { Assignee, Conversation } from "@/types";
 
@@ -73,7 +74,7 @@ export function ConversationList({
       <div
         role="tablist"
         aria-label="Filtro de conversas"
-        className="flex border-b"
+        className="flex gap-1 border-b border-zinc-100 p-2"
       >
         {tabs.map((t, index) => (
           <button
@@ -85,7 +86,7 @@ export function ConversationList({
             tabIndex={tab === t.value ? 0 : -1}
             onClick={() => selectTab(t.value)}
             onKeyDown={(event) => handleTabKey(event, index)}
-            className={`flex-1 p-2 text-sm ${tab === t.value ? "border-b-2 border-black font-semibold" : ""}`}
+            className={`flex-1 rounded-full px-2 py-1.5 text-sm whitespace-nowrap ${tab === t.value ? "bg-brand font-medium text-white" : "text-zinc-600 hover:bg-zinc-100"}`}
           >
             {t.label}
           </button>
@@ -110,7 +111,7 @@ export function ConversationList({
                 // itens na página
                 aria-setsize={visible.length}
                 aria-posinset={row.index + 1}
-                className="absolute top-0 left-0 w-full border-b"
+                className="absolute top-0 left-0 w-full border-b border-zinc-100"
                 style={{
                   height: ROW_HEIGHT,
                   transform: `translateY(${row.start}px)`,
@@ -120,23 +121,24 @@ export function ConversationList({
                 <button
                   onClick={() => onSelect(c.id)}
                   aria-current={c.id === selectedId ? "true" : undefined}
-                  className={`flex h-full w-full gap-2 p-3 text-left ${c.id === selectedId ? "bg-gray-100" : ""}`}
+                  className={`flex h-full w-full items-center gap-3 px-3 text-left ${c.id === selectedId ? "bg-brand-soft" : "hover:bg-zinc-50"}`}
                 >
+                  <Avatar name={c.patientName} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{c.patientName}</p>
-                    <p className="truncate text-sm text-gray-600">
+                    <p className="truncate text-sm text-zinc-600">
                       {c.lastMessage}
                     </p>
                   </div>
                   <div className="flex flex-col items-end gap-1">
                     <time
                       dateTime={c.lastMessageAt}
-                      className="text-xs text-gray-500"
+                      className="text-xs text-zinc-500"
                     >
                       {formatTime(c.lastMessageAt)}
                     </time>
                     {c.unread > 0 && (
-                      <span className="rounded-full bg-green-600 px-2 text-xs text-white">
+                      <span className="rounded-full bg-brand px-2 text-xs text-white">
                         {c.unread}
                         <span className="sr-only"> não lidas</span>
                       </span>

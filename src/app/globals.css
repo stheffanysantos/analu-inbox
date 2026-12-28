@@ -1,26 +1,21 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* Cores da identidade: viram classes como bg-brand e bg-ink. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-brand: #c2500f; /* laranja escuro o bastante para texto branco */
+  --color-brand-soft: #fde9dd;
+  --color-ink: #1f1f24;
+  --font-sans: var(--font-outfit);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: white;
+  color: var(--color-ink);
+}
+
+/* Foco visível para quem navega pelo teclado. O recuo negativo evita que o
+   contorno seja cortado pelos painéis. */
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: -2px;
 }

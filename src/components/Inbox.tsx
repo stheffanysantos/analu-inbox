@@ -141,16 +141,16 @@ export function Inbox() {
   }
 
   return (
-    <main className="flex h-screen">
+    <main className="flex h-screen gap-3 bg-zinc-100 p-3">
       <Announcer conversations={conversations} />
-      <aside className="w-80 border-r">
+      <aside className="w-80 shrink-0 overflow-hidden rounded-2xl bg-white shadow-sm">
         <ConversationList
           conversations={conversations}
           selectedId={selectedId}
           onSelect={setSelectedId}
         />
       </aside>
-      <section className="flex-1">
+      <section className="min-w-0 flex-1 overflow-hidden rounded-2xl bg-white shadow-sm">
         {selected ? (
           // key: ao trocar de conversa o componente é recriado e o texto
           // digitado é limpo.
@@ -165,7 +165,7 @@ export function Inbox() {
             onRetry={(message) => send.mutate(message)}
           />
         ) : (
-          <p className="p-4 text-gray-500">Selecione uma conversa</p>
+          <p className="p-4 text-zinc-500">Selecione uma conversa</p>
         )}
       </section>
     </main>
