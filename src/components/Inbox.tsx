@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { Announcer } from "@/components/Announcer";
 import { ConversationList } from "@/components/ConversationList";
 import { ConversationView } from "@/components/ConversationView";
 import { api, ApiError } from "@/lib/api";
@@ -139,7 +140,8 @@ export function Inbox() {
 
   return (
     <main className="flex h-screen">
-      <aside className="w-80 overflow-y-auto border-r">
+      <Announcer conversations={conversations} />
+      <aside className="w-80 border-r">
         <ConversationList
           conversations={conversations}
           selectedId={selectedId}

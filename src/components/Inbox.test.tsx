@@ -53,7 +53,7 @@ async function renderInbox() {
       </Suspense>
     </QueryClientProvider>,
   );
-  await screen.findByRole("button", { name: "Todas" });
+  await screen.findByRole("tab", { name: "Todas" });
 }
 
 // Telefones na ordem em que aparecem na lista (o telefone é único).
@@ -79,7 +79,7 @@ test("aba Com a equipe mostra só conversas com a equipe", async () => {
   });
   const [, c2] = await apiConversations();
   await renderInbox();
-  await user.click(screen.getByRole("button", { name: "Com a equipe" }));
+  await user.click(screen.getByRole("tab", { name: "Com a equipe" }));
   expect(listItems()).toHaveLength(1);
   expect(listItems()[0]).toHaveTextContent(c2.patientName);
 });
@@ -243,7 +243,7 @@ test("conversa assumida por outra pessoa fica só para leitura", async () => {
     body: JSON.stringify({ userId: "outra-pessoa" }),
   });
   await renderInbox();
-  await user.click(screen.getByRole("button", { name: "Com a equipe" }));
+  await user.click(screen.getByRole("tab", { name: "Com a equipe" }));
   await user.click(listItems()[0]);
 
   expect(screen.getByText("Assumida por outra pessoa")).toBeInTheDocument();
@@ -251,4 +251,33 @@ test("conversa assumida por outra pessoa fica só para leitura", async () => {
   expect(
     screen.queryByRole("button", { name: "Devolver ao agente" }),
   ).not.toBeInTheDocument();
+});
+
+test("lista com 500 conversas coloca poucas linhas na página", async () => {
+  fake = createApp({ conversationCount: 500, random: seededRandom(1) });
+  await renderInbox();
+  expect(listItems().length).toBeLessThan(30);
+  expect(listItems()[0].closest("li")).toHaveAttribute("aria-setsize", "500");
+});
+
+test("setas do teclado trocam de aba", async () => {
+  const user = userEvent.setup();
+  await renderInbox();
+  screen.getByRole("tab", { name: "Todas" }).focus();
+  await user.keyboard("{ArrowRight}");
+  const next = screen.getByRole("tab", { name: "Com a equipe" });
+  expect(next).toHaveFocus();
+  expect(next).toHaveAttribute("aria-selected", "true");
+});
+
+test("anuncia mensagem nova para o leitor de tela", async () => {
+  await renderInbox();
+  const conversation = fake.addPatientMessage();
+  await waitFor(
+    () =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        `Nova mensagem de ${conversation.patientName}`,
+      ),
+    { timeout: 4000 },
+  );
 });

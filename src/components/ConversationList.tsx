@@ -1,6 +1,7 @@
 "use client";
 
-import { use, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { use, useRef, useState } from "react";
 import { browser } from "react-dom";
 import { formatTime } from "@/lib/format";
 import type { Assignee, Conversation } from "@/types";
@@ -13,6 +14,10 @@ const tabs: { value: Tab; label: string }[] = [
   { value: "team", label: "Com a equipe" },
   { value: "agent", label: "Com o agente" },
 ];
+
+// Altura fixa de cada linha, em pixels. A virtualização usa para calcular
+// quais linhas estão visíveis.
+const ROW_HEIGHT = 72;
 
 export function ConversationList({
   conversations,
@@ -35,13 +40,51 @@ export function ConversationList({
     .filter((c) => tab === "all" || c.assignee === tab)
     .sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
 
+  // Virtualização: só as linhas visíveis (e algumas vizinhas) vão para a
+  // página, então 500 conversas não travam.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  // O aviso é do React Compiler, que este projeto não usa: ele só não saberia
+  // otimizar este hook.
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const virtualizer = useVirtualizer({
+    count: visible.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => ROW_HEIGHT,
+    getItemKey: (index) => visible[index].id,
+    overscan: 5,
+  });
+
+  function selectTab(value: Tab) {
+    setTab(value);
+    virtualizer.scrollToOffset(0);
+  }
+
+  // Padrão de abas no teclado: Tab entra na aba ativa e as setas trocam.
+  function handleTabKey(event: React.KeyboardEvent, index: number) {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (!step) return;
+    const next = (index + step + tabs.length) % tabs.length;
+    selectTab(tabs[next].value);
+    document.getElementById(`tab-${tabs[next].value}`)?.focus();
+  }
+
   return (
-    <div className="flex flex-col">
-      <div className="flex border-b">
-        {tabs.map((t) => (
+    <div className="flex h-full flex-col">
+      <div
+        role="tablist"
+        aria-label="Filtro de conversas"
+        className="flex border-b"
+      >
+        {tabs.map((t, index) => (
           <button
             key={t.value}
-            onClick={() => setTab(t.value)}
+            id={`tab-${t.value}`}
+            role="tab"
+            aria-selected={tab === t.value}
+            aria-controls="conversation-panel"
+            tabIndex={tab === t.value ? 0 : -1}
+            onClick={() => selectTab(t.value)}
+            onKeyDown={(event) => handleTabKey(event, index)}
             className={`flex-1 p-2 text-sm ${tab === t.value ? "border-b-2 border-black font-semibold" : ""}`}
           >
             {t.label}
@@ -49,38 +92,62 @@ export function ConversationList({
         ))}
       </div>
 
-      <ul>
-        {visible.map((c) => (
-          <li key={c.id} className="border-b">
-            {/* Botão: dá para abrir com clique, Enter ou Espaço. */}
-            <button
-              onClick={() => onSelect(c.id)}
-              aria-current={c.id === selectedId ? "true" : undefined}
-              className={`flex w-full gap-2 p-3 text-left ${c.id === selectedId ? "bg-gray-100" : ""}`}
-            >
-              <div className="min-w-0 flex-1">
-                <p className="font-medium">{c.patientName}</p>
-                <p className="truncate text-sm text-gray-600">
-                  {c.lastMessage}
-                </p>
-              </div>
-              <div className="flex flex-col items-end gap-1">
-                <time
-                  dateTime={c.lastMessageAt}
-                  className="text-xs text-gray-500"
+      <div
+        ref={scrollRef}
+        id="conversation-panel"
+        role="tabpanel"
+        aria-labelledby={`tab-${tab}`}
+        className="flex-1 overflow-y-auto"
+      >
+        {/* A altura total mantém a barra de rolagem do tamanho certo. */}
+        <ul className="relative" style={{ height: virtualizer.getTotalSize() }}>
+          {virtualizer.getVirtualItems().map((row) => {
+            const c = visible[row.index];
+            return (
+              <li
+                key={row.key}
+                // o leitor de tela informa "item 3 de 500", mesmo com poucos
+                // itens na página
+                aria-setsize={visible.length}
+                aria-posinset={row.index + 1}
+                className="absolute top-0 left-0 w-full border-b"
+                style={{
+                  height: ROW_HEIGHT,
+                  transform: `translateY(${row.start}px)`,
+                }}
+              >
+                {/* Botão: dá para abrir com clique, Enter ou Espaço. */}
+                <button
+                  onClick={() => onSelect(c.id)}
+                  aria-current={c.id === selectedId ? "true" : undefined}
+                  className={`flex h-full w-full gap-2 p-3 text-left ${c.id === selectedId ? "bg-gray-100" : ""}`}
                 >
-                  {formatTime(c.lastMessageAt)}
-                </time>
-                {c.unread > 0 && (
-                  <span className="rounded-full bg-green-600 px-2 text-xs text-white">
-                    {c.unread}
-                  </span>
-                )}
-              </div>
-            </button>
-          </li>
-        ))}
-      </ul>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">{c.patientName}</p>
+                    <p className="truncate text-sm text-gray-600">
+                      {c.lastMessage}
+                    </p>
+                  </div>
+                  <div className="flex flex-col items-end gap-1">
+                    <time
+                      dateTime={c.lastMessageAt}
+                      className="text-xs text-gray-500"
+                    >
+                      {formatTime(c.lastMessageAt)}
+                    </time>
+                    {c.unread > 0 && (
+                      <span className="rounded-full bg-green-600 px-2 text-xs text-white">
+                        {c.unread}
+                        <span className="sr-only"> não lidas</span>
+                      </span>
+                    )}
+                  </div>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </div>
   );
 }

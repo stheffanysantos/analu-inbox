@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { getUserId } from "@/lib/api";
 import { formatTime } from "@/lib/format";
 import type { Author, Conversation, SendStatus, UiMessage } from "@/types";
@@ -42,10 +42,29 @@ export function ConversationView({
   const withTeam = conversation.assignee === "team";
   const isMine = withTeam && conversation.assignedTo === getUserId();
 
+  // Rolagem: só acompanha mensagem nova se a pessoa já estava no fim.
+  // A posição é guardada a cada rolagem, antes de a mensagem nova entrar.
+  const listRef = useRef<HTMLOListElement>(null);
+  const atBottomRef = useRef(true);
+  const lastMessageId = messages.at(-1)?.id;
+
+  function handleScroll() {
+    const list = listRef.current!;
+    const distance = list.scrollHeight - list.scrollTop - list.clientHeight;
+    atBottomRef.current = distance < 40; // folga de alguns pixels
+  }
+
+  // useLayoutEffect roda antes de a tela ser pintada, então não "pisca".
+  useLayoutEffect(() => {
+    const list = listRef.current!;
+    if (atBottomRef.current) list.scrollTop = list.scrollHeight;
+  }, [lastMessageId]);
+
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault(); // impede o formulário de recarregar a página
     const text = draft.trim();
     if (!text) return;
+    atBottomRef.current = true; // quem envia quer ver a própria mensagem
     onSend(text);
     setDraft("");
   }
@@ -82,7 +101,14 @@ export function ConversationView({
         </p>
       )}
 
-      <ol className="flex flex-1 flex-col gap-2 overflow-y-auto p-4">
+      <ol
+        ref={listRef}
+        onScroll={handleScroll}
+        // focável para dar para rolar o histórico pelo teclado
+        tabIndex={0}
+        aria-label="Histórico da conversa"
+        className="flex flex-1 flex-col gap-2 overflow-y-auto p-4"
+      >
         {messages.map((m) => {
           const style = bubbleStyle[m.author];
           return (
