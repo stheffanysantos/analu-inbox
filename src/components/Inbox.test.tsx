@@ -136,8 +136,15 @@ test("assumir, responder e devolver", async () => {
   expect(await screen.findByText("Equipe")).toBeInTheDocument();
   expect(screen.getAllByText("Olá!").length).toBeGreaterThan(0);
 
+  // a API gravou quem assumiu e a resposta
+  const claimed = (await apiConversations()).find((c) => c.assignee === "team");
+  expect(claimed?.assignedTo).toBeDefined();
+  expect(claimed?.lastMessage).toBe("Olá!");
+
   await user.click(screen.getByRole("button", { name: "Devolver ao agente" }));
   await waitFor(() => expect(input).toBeDisabled());
+  const released = (await apiConversations()).find((c) => c.id === claimed!.id);
+  expect(released?.assignee).toBe("agent");
 });
 
 // Abre a primeira conversa, assume e devolve o campo de texto liberado.
@@ -280,4 +287,14 @@ test("anuncia mensagem nova para o leitor de tela", async () => {
       ),
     { timeout: 4000 },
   );
+});
+
+test("se a API cair depois de carregar, a lista continua na tela", async () => {
+  await renderInbox();
+  const down = vi.fn(() => Promise.reject(new Error("API fora do ar")));
+  vi.stubGlobal("fetch", down);
+  // espera o polling falhar
+  await waitFor(() => expect(down).toHaveBeenCalled(), { timeout: 4000 });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(listItems()).toHaveLength(5);
 });

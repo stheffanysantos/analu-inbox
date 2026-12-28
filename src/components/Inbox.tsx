@@ -134,7 +134,9 @@ export function Inbox() {
   }, [selectedId, selectedUnread, markReadMutate]);
 
   if (conversationsQuery.isPending) return <p className="p-3">Carregando...</p>;
-  if (conversationsQuery.isError) {
+  // Só mostra a tela de erro se nada carregou ainda. Se um polling falhar
+  // depois, a tela continua com os últimos dados e tenta de novo.
+  if (conversationsQuery.isLoadingError) {
     return <p className="p-3">Não foi possível carregar as conversas.</p>;
   }
 
